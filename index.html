@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>等速円運動と単振動シミュレーション</title>
+  <title>等速円運動と単振動（円運動の影）</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
+    /* 全体フォントと数値の等幅配置設定 */
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
     }
@@ -25,19 +26,20 @@
     }
   </style>
 </head>
+<!-- 1画面固定（xl:h-dvh xl:overflow-hidden）は広いデスクトップのみに限定し、タブレット・モバイルでは自然な高さとスクロールを確保 -->
 <body class="bg-slate-100 text-slate-800 antialiased min-h-dvh xl:h-dvh xl:overflow-hidden flex flex-col">
-  <!-- ヘッダーバー -->
-  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 shrink-0">
+  <!-- ヘッダーバー：タイトル・現在時刻 t・周期 T を表示 -->
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2 shrink-0">
     <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm shadow-2xs">
           SHM
         </span>
         <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
             等速円運動と単振動（円運動の影）
           </h1>
-          <p class="text-[11px] text-slate-500 hidden md:block truncate">
+          <p class="text-[11px] text-slate-500 hidden sm:block truncate">
             円周上の等速円運動をX軸・Y軸へ投影した単振動と x-t / v-t / a-t グラフ
           </p>
         </div>
@@ -54,12 +56,12 @@
     </div>
   </header>
 
-  <!-- メインエリア（左：2Dシミュレーション＋操作パネル / 右：3個別グラフ＋公式） -->
+  <!-- メインエリア：タブレット横向き・デスクトップは2カラム、タブレット縦向き・スマホは1カラムで無理なく配置 -->
   <main class="flex-1 min-h-0 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-    <!-- 左カラム：2Dシミュレーション＆コントロールパネル -->
+    <!-- 左カラム：2Dアニメーションキャンバス＆コントロールパネル -->
     <section class="lg:col-span-6 min-h-0 flex flex-col gap-2.5">
-      <!-- 2Dアニメーションキャンバス -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-[270px] sm:min-h-[300px] flex flex-col">
+      <!-- 2Dアニメーションキャンバスカード -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-[280px] sm:min-h-[320px] flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-100">
           <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
             <span class="inline-flex items-center gap-1">
@@ -75,14 +77,15 @@
           <span class="text-[11px] text-slate-400">破線：投影線</span>
         </div>
 
-        <div class="relative flex-1 min-h-[210px] mt-1.5">
+        <!-- キャンバスラッパー：十分な最小高さを確保し、リサイズ時にDPR対応で再描画 -->
+        <div class="relative flex-1 min-h-[220px] sm:min-h-[250px] mt-1.5">
           <canvas id="simCanvas" class="w-full h-full block rounded-lg bg-slate-50/80"></canvas>
         </div>
       </div>
 
       <!-- コントロールパネル -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 sm:p-3 shrink-0 space-y-2.5">
-        <!-- 再生・一時停止・ステップ・リセット＋投影軸切替 -->
+        <!-- 再生制御ボタン＋投影軸切替セグメント -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <button id="btnPlayPause" type="button"
@@ -99,7 +102,7 @@
             </button>
           </div>
 
-          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-xs shrink-0">
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-xs shrink-0" role="group" aria-label="投影軸切替">
             <button id="axisBoth" type="button" data-axis="both"
               class="axis-btn px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer">
               両方
@@ -115,7 +118,7 @@
           </div>
         </div>
 
-        <!-- スライダー群 -->
+        <!-- パラメータスライダー群 -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <label class="block bg-slate-50 rounded-lg p-2 border border-slate-200/80">
             <div class="flex justify-between gap-1 font-medium text-slate-700 mb-1">
@@ -145,7 +148,7 @@
           </label>
         </div>
 
-        <!-- ベクトル表示トグル -->
+        <!-- 速度・加速度ベクトル表示切替ボタン -->
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button id="btnVecVel" type="button"
             class="px-2.5 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 font-medium transition cursor-pointer">
@@ -159,11 +162,11 @@
       </div>
     </section>
 
-    <!-- 右カラム：3つの個別グラフ＆公式表示 -->
+    <!-- 右カラム：変位・速度・加速度の3つの個別グラフ＆数式・現在値代入表示 -->
     <section class="lg:col-span-6 min-h-0 flex flex-col">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-0 flex flex-col gap-2 w-full mx-auto">
-        <!-- 1. 変位グラフ＋公式 -->
-        <div class="flex-1 min-h-[130px] sm:min-h-[120px] rounded-lg border border-rose-200/80 bg-rose-50/25 p-2 flex flex-col">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-0 flex flex-col gap-2 w-full">
+        <!-- 1. 変位グラフ -->
+        <div class="flex-1 min-h-[145px] sm:min-h-[135px] rounded-lg border border-rose-200/80 bg-rose-50/25 p-2 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs mb-1">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
               <span class="font-bold text-rose-600 shrink-0">変位グラフ</span>
@@ -177,13 +180,13 @@
               </button>
             </div>
           </div>
-          <div class="relative flex-1 min-h-[82px]">
+          <div class="relative flex-1 min-h-[90px]">
             <canvas id="canvasDisp" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
           </div>
         </div>
 
-        <!-- 2. 速度グラフ＋公式 -->
-        <div class="flex-1 min-h-[130px] sm:min-h-[120px] rounded-lg border border-amber-200/80 bg-amber-50/25 p-2 flex flex-col">
+        <!-- 2. 速度グラフ -->
+        <div class="flex-1 min-h-[145px] sm:min-h-[135px] rounded-lg border border-amber-200/80 bg-amber-50/25 p-2 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs mb-1">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
               <span class="font-bold text-amber-600 shrink-0">速度グラフ</span>
@@ -197,13 +200,13 @@
               </button>
             </div>
           </div>
-          <div class="relative flex-1 min-h-[82px]">
+          <div class="relative flex-1 min-h-[90px]">
             <canvas id="canvasVel" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
           </div>
         </div>
 
-        <!-- 3. 加速度グラフ＋公式 -->
-        <div class="flex-1 min-h-[130px] sm:min-h-[120px] rounded-lg border border-purple-200/80 bg-purple-50/25 p-2 flex flex-col">
+        <!-- 3. 加速度グラフ -->
+        <div class="flex-1 min-h-[145px] sm:min-h-[135px] rounded-lg border border-purple-200/80 bg-purple-50/25 p-2 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs mb-1">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
               <span class="font-bold text-purple-600 shrink-0">加速度グラフ</span>
@@ -217,7 +220,7 @@
               </button>
             </div>
           </div>
-          <div class="relative flex-1 min-h-[82px]">
+          <div class="relative flex-1 min-h-[90px]">
             <canvas id="canvasAcc" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
           </div>
         </div>
@@ -229,7 +232,7 @@
     (function () {
       'use strict';
 
-      // アプリケーション状態
+      // アプリケーション全体の状態管理
       const state = {
         running: true,
         time: 0,
@@ -242,11 +245,11 @@
         showDispGraph: true,
         showVelGraph: true,
         showAccGraph: true,
-        history: [], // { t, x, y, vx, vy, ax, ay }
+        history: [], // 時刻ごとの物理量履歴 { t, theta, x, y, vx, vy, ax, ay }
         maxHistorySec: 6.0
       };
 
-      // DOM要素の取得
+      // DOM要素参照の取得
       const simCanvas = document.getElementById('simCanvas');
       const simCtx = simCanvas.getContext('2d');
       const canvasDisp = document.getElementById('canvasDisp');
@@ -285,7 +288,10 @@
       const toggleVel = document.getElementById('toggleVel');
       const toggleAcc = document.getElementById('toggleAcc');
 
-      // 物理量の計算（基準：x = A cos(ωt), y = A sin(ωt)）
+      /**
+       * 指定時刻 t における等速円運動およびX/Y射影単振動の物理量を計算する
+       * @param {number} t - 経過時間 [s]
+       */
       function computePhysics(t) {
         const A = state.amplitude;
         const w = state.omega;
@@ -303,7 +309,10 @@
         return { t, theta: th, x, y, vx, vy, ax, ay };
       }
 
-      // 履歴データの記録と古いデータの削除
+      /**
+       * 履歴配列へ物理量を記録し、表示範囲（maxHistorySec）を超えた古いデータを削除する
+       * @param {Object} phys - computePhysics の戻り値
+       */
       function recordHistory(phys) {
         state.history.push(phys);
         const cutoff = phys.t - state.maxHistorySec;
@@ -312,7 +321,9 @@
         }
       }
 
-      // 時間リセットと初期履歴作成
+      /**
+       * 時刻と履歴を初期化して即座に再描画する
+       */
       function resetSimulation() {
         state.time = 0;
         state.history = [];
@@ -321,14 +332,20 @@
         renderAll();
       }
 
-      // 時間を進める処理
+      /**
+       * 時間を dt [s] だけ進めて履歴を更新する
+       * @param {number} dt - 経過時間ステップ [s]
+       */
       function advanceTime(dt) {
         if (dt <= 0) return;
         state.time += dt;
         recordHistory(computePhysics(state.time));
       }
 
-      // 公式と現在値の代入計算テキストを更新
+      /**
+       * 選択中の投影軸モードに応じて数式と現在値の代入計算を更新する
+       * @param {Object} phys - 現在の物理量
+       */
       function updateFormulasAndCalc(phys) {
         const A = state.amplitude;
         const w = state.omega;
@@ -369,7 +386,9 @@
         }
       }
 
-      // 数値・ボタン表示の更新
+      /**
+       * ヘッダー数値・スライダー値・ボタン状態・数式表示を同期する
+       */
       function updateLabels() {
         const phys = computePhysics(state.time);
         headerTime.textContent = state.time.toFixed(2);
@@ -417,7 +436,12 @@
         updateFormulasAndCalc(phys);
       }
 
-      // DPR対応キャンバスリサイズ
+      /**
+       * 親要素のサイズに合わせてキャンバスの実ピクセル数とDPR変換行列を更新する
+       * @param {HTMLCanvasElement} canvas
+       * @param {CanvasRenderingContext2D} ctx
+       * @returns {{w: number, h: number}} CSSピクセル単位の幅と高さ
+       */
       function resizeCanvas(canvas, ctx) {
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(10, Math.floor(rect.width));
@@ -432,7 +456,9 @@
         return { w, h };
       }
 
-      // 矢印描画ヘルパー
+      /**
+       * ベクトル矢印を描画する
+       */
       function drawArrow(ctx, x1, y1, x2, y2, color, width, headLen) {
         const dx = x2 - x1;
         const dy = y2 - y1;
@@ -466,7 +492,10 @@
         ctx.restore();
       }
 
-      // 2Dアニメーション描画（円運動と、独立したX軸・Y軸影レーン）
+      /**
+       * 2D円運動とX軸・Y軸の影レーン、投影破線、速度・加速度ベクトルを描画する
+       * @param {Object} phys - 現在の物理量
+       */
       function drawSimulation(phys) {
         const { w, h } = resizeCanvas(simCanvas, simCtx);
         const ctx = simCtx;
@@ -475,27 +504,27 @@
         const showX = state.axisMode === 'both' || state.axisMode === 'x';
         const showY = state.axisMode === 'both' || state.axisMode === 'y';
 
-        // 影の専用レーン領域（左：Y軸の影レーン / 下：X軸の影レーン）
-        const yLaneW = showY ? Math.max(48, Math.min(72, w * 0.13)) : 0;
-        const xLaneH = showX ? Math.max(46, Math.min(66, h * 0.14)) : 0;
+        // 影の独立レーン幅・高さを確保（縦横どちらの比率でも破綻しないように算出）
+        const yLaneW = showY ? Math.max(46, Math.min(70, w * 0.13)) : 0;
+        const xLaneH = showX ? Math.max(44, Math.min(64, h * 0.14)) : 0;
 
         const left = yLaneW + 6;
         const right = w - 8;
         const top = 8;
         const bottom = h - xLaneH - 6;
 
-        const areaW = Math.max(100, right - left);
-        const areaH = Math.max(100, bottom - top);
+        const areaW = Math.max(90, right - left);
+        const areaH = Math.max(90, bottom - top);
 
         const cx = left + areaW * 0.5;
         const cy = top + areaH * 0.5;
 
-        // 最大振幅 3.0m に対するスケール（円運動を大きく表示）
-        const maxR = Math.max(40, Math.min(areaW, areaH) * 0.44);
+        // 縦横どちらでも円が歪まないよう同一スケール（pxPerM）で半径を計算
+        const maxR = Math.max(36, Math.min(areaW, areaH) * 0.44);
         const pxPerM = maxR / 3.0;
         const rPx = state.amplitude * pxPerM;
 
-        // レーン背景
+        // Y軸影レーン・X軸影レーンの背景
         if (showY) {
           ctx.fillStyle = 'rgba(16, 185, 129, 0.06)';
           ctx.fillRect(4, top, yLaneW - 4, areaH);
@@ -532,11 +561,11 @@
         ctx.stroke();
         ctx.restore();
 
-        // 質点の現在位置（canvas座標はy軸上向きが負）
+        // 質点の現在位置（CanvasはY下向きなので符号反転）
         const px = cx + phys.x * pxPerM;
         const py = cy - phys.y * pxPerM;
 
-        // 半径線と中心点
+        // 動径線と中心点
         ctx.save();
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 1.5;
@@ -551,7 +580,7 @@
         ctx.fill();
         ctx.restore();
 
-        // X軸の影（専用レーンに描画）
+        // X軸の影レーン描画
         if (showX) {
           const trackY = bottom + xLaneH * 0.5 + 1;
           const shadowX = px;
@@ -595,7 +624,7 @@
           }
         }
 
-        // Y軸の影（専用レーンに描画）
+        // Y軸の影レーン描画
         if (showY) {
           const trackX = yLaneW * 0.5 + 2;
           const shadowY = py;
@@ -639,7 +668,7 @@
           }
         }
 
-        // 質点の速度・加速度ベクトル
+        // 円周上の質点にかかる速度・加速度ベクトル
         if (state.showVel) {
           drawArrow(ctx, px, py, px + phys.vx * 14, py - phys.vy * 14, '#f59e0b', 2.4, 8);
         }
@@ -659,7 +688,9 @@
         ctx.restore();
       }
 
-      // 個別時間変化グラフの描画
+      /**
+       * 個別の時間変化グラフ（変位・速度・加速度）を描画する
+       */
       function drawSingleGraph(canvas, ctx, options) {
         const { w, h } = resizeCanvas(canvas, ctx);
         ctx.clearRect(0, 0, w, h);
@@ -688,7 +719,7 @@
         const tEnd = state.time;
         const tStart = tEnd - state.maxHistorySec;
 
-        // ゼロ線と上下目盛り線
+        // グリッドとゼロ軸
         ctx.save();
         ctx.strokeStyle = '#e2e8f0';
         ctx.lineWidth = 1;
@@ -722,7 +753,7 @@
         ctx.fillText('現在', padLeft + plotW, h - 2);
         ctx.restore();
 
-        // 曲線描画ヘルパー
+        // 時系列曲線の描画
         function plotSeries(getter, color, dash) {
           if (state.history.length < 2) return;
           ctx.save();
@@ -761,7 +792,7 @@
           plotSeries(options.getY, options.colorY, state.axisMode === 'both' ? [4, 3] : null);
         }
 
-        // 現在時刻マーカー
+        // 現在値マーカー
         const curX = padLeft + plotW;
         const latest = state.history[state.history.length - 1] || computePhysics(state.time);
 
@@ -793,7 +824,9 @@
         }
       }
 
-      // 全描画の実行
+      /**
+       * 2Dアニメーションおよび3つのグラフをまとめて再描画する
+       */
       function renderAll() {
         const phys = computePhysics(state.time);
         drawSimulation(phys);
@@ -831,7 +864,7 @@
         });
       }
 
-      // イベントリスナー登録
+      // 操作イベントの登録
       btnPlayPause.addEventListener('click', () => {
         state.running = !state.running;
         updateLabels();
@@ -903,7 +936,7 @@
         renderAll();
       });
 
-      // リサイズ監視
+      // 画面回転やリサイズ・折りたたみ展開時に即座に再描画
       if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(() => {
           renderAll();
@@ -927,7 +960,7 @@
         requestAnimationFrame(loop);
       }
 
-      // 初期状態セットとループ開始
+      // 初期状態セットとアニメーション開始
       resetSimulation();
       requestAnimationFrame(loop);
     })();
