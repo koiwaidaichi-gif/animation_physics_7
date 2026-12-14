@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>等速円運動と単振動シミュレーション</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    sub {
+      font-size: 0.72em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+      bottom: -0.22em;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+  <!-- ヘッダーバー -->
+  <header class="bg-white border-b border-slate-200 px-4 py-2 shrink-0">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm shadow-2xs">
+          SHM
+        </span>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+            等速円運動と単振動（円運動の影）
+          </h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">
+            円周上の等速円運動をX軸・Y軸へ投影した単振動と x-t / v-t / a-t グラフ
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 font-mono-num text-slate-700">
+          t = <strong id="headerTime">0.00</strong> s
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 font-mono-num text-blue-700">
+          T = <strong id="headerPeriod">3.14</strong> s
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインエリア（左：2Dシミュレーション＋操作パネル / 右：3個別グラフ＋公式） -->
+  <main class="flex-1 min-h-0 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+    <!-- 左カラム：2Dシミュレーション＆コントロールパネル -->
+    <section class="lg:col-span-6 min-h-0 flex flex-col gap-2.5">
+      <!-- 2Dアニメーションキャンバス -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-[290px] flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-100">
+          <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>質点
+            </span>
+            <span class="inline-flex items-center gap-1" id="legendX">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>X軸の影
+            </span>
+            <span class="inline-flex items-center gap-1" id="legendY">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>Y軸の影
+            </span>
+          </div>
+          <span class="text-[11px] text-slate-400">破線：投影線</span>
+        </div>
+
+        <div class="relative flex-1 min-h-0 mt-1.5">
+          <canvas id="simCanvas" class="w-full h-full block rounded-lg bg-slate-50/80"></canvas>
+        </div>
+      </div>
+
+      <!-- コントロールパネル -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-3 shrink-0 space-y-2.5">
+        <!-- 再生・一時停止・ステップ・リセット＋投影軸切替 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="btnPlayPause" type="button"
+              class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs font-semibold transition cursor-pointer">
+              一時停止
+            </button>
+            <button id="btnStep" type="button"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-200 transition cursor-pointer">
+              +0.05s
+            </button>
+            <button id="btnReset" type="button"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-200 transition cursor-pointer">
+              リセット
+            </button>
+          </div>
+
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-xs">
+            <button id="axisBoth" type="button" data-axis="both"
+              class="axis-btn px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+              両方
+            </button>
+            <button id="axisX" type="button" data-axis="x"
+              class="axis-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              X軸
+            </button>
+            <button id="axisY" type="button" data-axis="y"
+              class="axis-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              Y軸
+            </button>
+          </div>
+        </div>
+
+        <!-- スライダー群 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <label class="block bg-slate-50 rounded-lg p-2 border border-slate-200/80">
+            <div class="flex justify-between font-medium text-slate-700 mb-1">
+              <span>振幅・半径 A</span>
+              <span class="font-mono-num text-blue-700"><span id="valAmp">2.0</span> m</span>
+            </div>
+            <input id="sliderAmp" type="range" min="0.8" max="2.8" step="0.1" value="2.0"
+              class="w-full accent-blue-600 cursor-pointer" />
+          </label>
+
+          <label class="block bg-slate-50 rounded-lg p-2 border border-slate-200/80">
+            <div class="flex justify-between font-medium text-slate-700 mb-1">
+              <span>角速度 ω</span>
+              <span class="font-mono-num text-blue-700"><span id="valOmega">2.0</span> rad/s</span>
+            </div>
+            <input id="sliderOmega" type="range" min="0.5" max="4.0" step="0.1" value="2.0"
+              class="w-full accent-blue-600 cursor-pointer" />
+          </label>
+
+          <label class="block bg-slate-50 rounded-lg p-2 border border-slate-200/80">
+            <div class="flex justify-between font-medium text-slate-700 mb-1">
+              <span>再生倍率</span>
+              <span class="font-mono-num text-blue-700"><span id="valSpeed">1.0</span>×</span>
+            </div>
+            <input id="sliderSpeed" type="range" min="0.2" max="2.0" step="0.1" value="1.0"
+              class="w-full accent-blue-600 cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- ベクトル表示トグル -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button id="btnVecVel" type="button"
+            class="px-2.5 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 font-medium transition cursor-pointer">
+            速度ベクトル：ON
+          </button>
+          <button id="btnVecAcc" type="button"
+            class="px-2.5 py-1 rounded-md border border-purple-300 bg-purple-50 text-purple-800 font-medium transition cursor-pointer">
+            加速度ベクトル：ON
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右カラム：3つの個別グラフ＆公式表示 -->
+    <section class="lg:col-span-6 min-h-0 flex flex-col">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-2.5 flex-1 min-h-0 flex flex-col gap-2 max-w-[680px] w-full mx-auto">
+        <!-- 1. 変位グラフ＋公式 -->
+        <div class="flex-1 min-h-[115px] rounded-lg border border-rose-200/80 bg-rose-50/25 p-2 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-1 text-xs mb-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-rose-600">変位グラフ</span>
+              <span id="formulaDisp" class="font-mono-num text-slate-800 bg-white px-2 py-0.5 rounded border border-rose-200 text-xs font-semibold"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="calcDisp" class="font-mono-num text-xs font-semibold text-rose-700"></span>
+              <button id="toggleDisp" type="button"
+                class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white cursor-pointer">
+                ON
+              </button>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-0">
+            <canvas id="canvasDisp" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
+          </div>
+        </div>
+
+        <!-- 2. 速度グラフ＋公式 -->
+        <div class="flex-1 min-h-[115px] rounded-lg border border-amber-200/80 bg-amber-50/25 p-2 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-1 text-xs mb-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-amber-600">速度グラフ</span>
+              <span id="formulaVel" class="font-mono-num text-slate-800 bg-white px-2 py-0.5 rounded border border-amber-200 text-xs font-semibold"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="calcVel" class="font-mono-num text-xs font-semibold text-amber-700"></span>
+              <button id="toggleVel" type="button"
+                class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-white cursor-pointer">
+                ON
+              </button>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-0">
+            <canvas id="canvasVel" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
+          </div>
+        </div>
+
+        <!-- 3. 加速度グラフ＋公式 -->
+        <div class="flex-1 min-h-[115px] rounded-lg border border-purple-200/80 bg-purple-50/25 p-2 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-1 text-xs mb-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-purple-600">加速度グラフ</span>
+              <span id="formulaAcc" class="font-mono-num text-slate-800 bg-white px-2 py-0.5 rounded border border-purple-200 text-xs font-semibold"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="calcAcc" class="font-mono-num text-xs font-semibold text-purple-700"></span>
+              <button id="toggleAcc" type="button"
+                class="px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-600 text-white cursor-pointer">
+                ON
+              </button>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-0">
+            <canvas id="canvasAcc" class="w-full h-full block rounded bg-white border border-slate-100"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // アプリケーション状態
+      const state = {
+        running: true,
+        time: 0,
+        amplitude: 2.0,
+        omega: 2.0,
+        timeScale: 1.0,
+        axisMode: 'both', // 'both' | 'x' | 'y'
+        showVel: true,
+        showAcc: true,
+        showDispGraph: true,
+        showVelGraph: true,
+        showAccGraph: true,
+        history: [], // { t, x, y, vx, vy, ax, ay }
+        maxHistorySec: 6.0
+      };
+
+      // DOM要素の取得
+      const simCanvas = document.getElementById('simCanvas');
+      const simCtx = simCanvas.getContext('2d');
+      const canvasDisp = document.getElementById('canvasDisp');
+      const ctxDisp = canvasDisp.getContext('2d');
+      const canvasVel = document.getElementById('canvasVel');
+      const ctxVel = canvasVel.getContext('2d');
+      const canvasAcc = document.getElementById('canvasAcc');
+      const ctxAcc = canvasAcc.getContext('2d');
+
+      const headerTime = document.getElementById('headerTime');
+      const headerPeriod = document.getElementById('headerPeriod');
+
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const btnStep = document.getElementById('btnStep');
+      const btnReset = document.getElementById('btnReset');
+      const axisButtons = Array.from(document.querySelectorAll('.axis-btn'));
+
+      const sliderAmp = document.getElementById('sliderAmp');
+      const sliderOmega = document.getElementById('sliderOmega');
+      const sliderSpeed = document.getElementById('sliderSpeed');
+      const valAmp = document.getElementById('valAmp');
+      const valOmega = document.getElementById('valOmega');
+      const valSpeed = document.getElementById('valSpeed');
+
+      const btnVecVel = document.getElementById('btnVecVel');
+      const btnVecAcc = document.getElementById('btnVecAcc');
+
+      const formulaDisp = document.getElementById('formulaDisp');
+      const formulaVel = document.getElementById('formulaVel');
+      const formulaAcc = document.getElementById('formulaAcc');
+      const calcDisp = document.getElementById('calcDisp');
+      const calcVel = document.getElementById('calcVel');
+      const calcAcc = document.getElementById('calcAcc');
+
+      const toggleDisp = document.getElementById('toggleDisp');
+      const toggleVel = document.getElementById('toggleVel');
+      const toggleAcc = document.getElementById('toggleAcc');
+
+      // 物理量の計算（基準：x = A cos(ωt), y = A sin(ωt)）
+      function computePhysics(t) {
+        const A = state.amplitude;
+        const w = state.omega;
+        const th = w * t;
+        const cosT = Math.cos(th);
+        const sinT = Math.sin(th);
+
+        const x = A * cosT;
+        const y = A * sinT;
+        const vx = -A * w * sinT;
+        const vy = A * w * cosT;
+        const ax = -A * w * w * cosT;
+        const ay = -A * w * w * sinT;
+
+        return { t, theta: th, x, y, vx, vy, ax, ay };
+      }
+
+      // 履歴データの記録と古いデータの削除
+      function recordHistory(phys) {
+        state.history.push(phys);
+        const cutoff = phys.t - state.maxHistorySec;
+        while (state.history.length > 0 && state.history[0].t < cutoff) {
+          state.history.shift();
+        }
+      }
+
+      // 時間リセットと初期履歴作成
+      function resetSimulation() {
+        state.time = 0;
+        state.history = [];
+        recordHistory(computePhysics(0));
+        updateLabels();
+        renderAll();
+      }
+
+      // 時間を進める処理
+      function advanceTime(dt) {
+        if (dt <= 0) return;
+        state.time += dt;
+        recordHistory(computePhysics(state.time));
+      }
+
+      // 公式と現在値の代入計算テキストを更新
+      function updateFormulasAndCalc(phys) {
+        const A = state.amplitude;
+        const w = state.omega;
+        const th = phys.theta;
+
+        if (state.axisMode === 'y') {
+          formulaDisp.innerHTML = 'y = A sin(ωt)';
+          formulaVel.innerHTML = 'v<sub>y</sub> = Aω cos(ωt)';
+          formulaAcc.innerHTML = 'a<sub>y</sub> = -Aω² sin(ωt)';
+
+          const yCalc = A * Math.sin(th);
+          const vyCalc = A * w * Math.cos(th);
+          const ayCalc = -A * w * w * Math.sin(th);
+
+          calcDisp.innerHTML = `y = ${A.toFixed(1)}×sin(${th.toFixed(2)}) = ${yCalc.toFixed(2)} m`;
+          calcVel.innerHTML = `v<sub>y</sub> = ${(A * w).toFixed(2)}×cos(${th.toFixed(2)}) = ${vyCalc.toFixed(2)} m/s`;
+          calcAcc.innerHTML = `a<sub>y</sub> = -${(A * w * w).toFixed(2)}×sin(${th.toFixed(2)}) = ${ayCalc.toFixed(2)} m/s²`;
+        } else if (state.axisMode === 'both') {
+          formulaDisp.innerHTML = 'x = A cos(ωt), y = A sin(ωt)';
+          formulaVel.innerHTML = 'v<sub>x</sub> = -Aω sin(ωt), v<sub>y</sub> = Aω cos(ωt)';
+          formulaAcc.innerHTML = 'a<sub>x</sub> = -Aω² cos(ωt), a<sub>y</sub> = -Aω² sin(ωt)';
+
+          calcDisp.innerHTML = `x=${phys.x.toFixed(2)}m, y=${phys.y.toFixed(2)}m`;
+          calcVel.innerHTML = `v<sub>x</sub>=${phys.vx.toFixed(2)}, v<sub>y</sub>=${phys.vy.toFixed(2)} m/s`;
+          calcAcc.innerHTML = `a<sub>x</sub>=${phys.ax.toFixed(2)}, a<sub>y</sub>=${phys.ay.toFixed(2)} m/s²`;
+        } else {
+          formulaDisp.innerHTML = 'x = A cos(ωt)';
+          formulaVel.innerHTML = 'v<sub>x</sub> = -Aω sin(ωt)';
+          formulaAcc.innerHTML = 'a<sub>x</sub> = -Aω² cos(ωt)';
+
+          const xCalc = A * Math.cos(th);
+          const vxCalc = -A * w * Math.sin(th);
+          const axCalc = -A * w * w * Math.cos(th);
+
+          calcDisp.innerHTML = `x = ${A.toFixed(1)}×cos(${th.toFixed(2)}) = ${xCalc.toFixed(2)} m`;
+          calcVel.innerHTML = `v<sub>x</sub> = -${(A * w).toFixed(2)}×sin(${th.toFixed(2)}) = ${vxCalc.toFixed(2)} m/s`;
+          calcAcc.innerHTML = `a<sub>x</sub> = -${(A * w * w).toFixed(2)}×cos(${th.toFixed(2)}) = ${axCalc.toFixed(2)} m/s²`;
+        }
+      }
+
+      // 数値・ボタン表示の更新
+      function updateLabels() {
+        const phys = computePhysics(state.time);
+        headerTime.textContent = state.time.toFixed(2);
+        const period = (2 * Math.PI) / state.omega;
+        headerPeriod.textContent = period.toFixed(2);
+
+        valAmp.textContent = state.amplitude.toFixed(1);
+        valOmega.textContent = state.omega.toFixed(1);
+        valSpeed.textContent = state.timeScale.toFixed(1);
+
+        btnPlayPause.textContent = state.running ? '一時停止' : '再生';
+
+        axisButtons.forEach((btn) => {
+          const active = btn.dataset.axis === state.axisMode;
+          btn.className = active
+            ? 'axis-btn px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer'
+            : 'axis-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        });
+
+        btnVecVel.textContent = `速度ベクトル：${state.showVel ? 'ON' : 'OFF'}`;
+        btnVecVel.className = state.showVel
+          ? 'px-2.5 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 font-medium transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-md border border-slate-200 bg-slate-100 text-slate-500 font-medium transition cursor-pointer';
+
+        btnVecAcc.textContent = `加速度ベクトル：${state.showAcc ? 'ON' : 'OFF'}`;
+        btnVecAcc.className = state.showAcc
+          ? 'px-2.5 py-1 rounded-md border border-purple-300 bg-purple-50 text-purple-800 font-medium transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-md border border-slate-200 bg-slate-100 text-slate-500 font-medium transition cursor-pointer';
+
+        toggleDisp.textContent = state.showDispGraph ? 'ON' : 'OFF';
+        toggleDisp.className = state.showDispGraph
+          ? 'px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white cursor-pointer'
+          : 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-600 cursor-pointer';
+
+        toggleVel.textContent = state.showVelGraph ? 'ON' : 'OFF';
+        toggleVel.className = state.showVelGraph
+          ? 'px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-white cursor-pointer'
+          : 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-600 cursor-pointer';
+
+        toggleAcc.textContent = state.showAccGraph ? 'ON' : 'OFF';
+        toggleAcc.className = state.showAccGraph
+          ? 'px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-600 text-white cursor-pointer'
+          : 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-600 cursor-pointer';
+
+        updateFormulasAndCalc(phys);
+      }
+
+      // DPR対応キャンバスリサイズ
+      function resizeCanvas(canvas, ctx) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(10, Math.floor(rect.width));
+        const h = Math.max(10, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w, h };
+      }
+
+      // 矢印描画ヘルパー
+      function drawArrow(ctx, x1, y1, x2, y2, color, width, headLen) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 2) return;
+
+        const angle = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(
+          x2 - headLen * Math.cos(angle - Math.PI / 6),
+          y2 - headLen * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          x2 - headLen * Math.cos(angle + Math.PI / 6),
+          y2 - headLen * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2Dアニメーション描画（円運動と、独立したX軸・Y軸影レーン）
+      function drawSimulation(phys) {
+        const { w, h } = resizeCanvas(simCanvas, simCtx);
+        const ctx = simCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const showX = state.axisMode === 'both' || state.axisMode === 'x';
+        const showY = state.axisMode === 'both' || state.axisMode === 'y';
+
+        // 影の専用レーン領域（左：Y軸の影レーン / 下：X軸の影レーン）
+        const yLaneW = showY ? Math.max(54, Math.min(74, w * 0.13)) : 0;
+        const xLaneH = showX ? Math.max(50, Math.min(68, h * 0.14)) : 0;
+
+        const left = yLaneW + 6;
+        const right = w - 8;
+        const top = 8;
+        const bottom = h - xLaneH - 6;
+
+        const areaW = Math.max(120, right - left);
+        const areaH = Math.max(120, bottom - top);
+
+        const cx = left + areaW * 0.5;
+        const cy = top + areaH * 0.5;
+
+        // 最大振幅 3.0m に対するスケール（円運動を大きく表示）
+        const maxR = Math.max(48, Math.min(areaW, areaH) * 0.44);
+        const pxPerM = maxR / 3.0;
+        const rPx = state.amplitude * pxPerM;
+
+        // レーン背景
+        if (showY) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.06)';
+          ctx.fillRect(4, top, yLaneW - 4, areaH);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(4, top, yLaneW - 4, areaH);
+        }
+        if (showX) {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.06)';
+          ctx.fillRect(left, bottom + 2, areaW, xLaneH - 4);
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(left, bottom + 2, areaW, xLaneH - 4);
+        }
+
+        // 中心軸（X軸・Y軸）
+        ctx.save();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(left, cy);
+        ctx.lineTo(right, cy);
+        ctx.moveTo(cx, top);
+        ctx.lineTo(cx, bottom);
+        ctx.stroke();
+        ctx.restore();
+
+        // 円軌道
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 質点の現在位置（canvas座標はy軸上向きが負）
+        const px = cx + phys.x * pxPerM;
+        const py = cy - phys.y * pxPerM;
+
+        // 半径線と中心点
+        ctx.save();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // X軸の影（専用レーンに描画）
+        if (showX) {
+          const trackY = bottom + xLaneH * 0.5 + 1;
+          const shadowX = px;
+
+          // 可動範囲ガイド線
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - rPx, trackY);
+          ctx.lineTo(cx + rPx, trackY);
+          ctx.stroke();
+
+          // 投影点線（質点→影レーン）
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(shadowX, trackY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 影の点
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(shadowX, trackY, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#be123c';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('X影', 10, trackY + 3);
+          ctx.restore();
+
+          if (state.showVel) {
+            drawArrow(ctx, shadowX, trackY, shadowX + phys.vx * 14, trackY, '#f59e0b', 2.2, 7);
+          }
+          if (state.showAcc) {
+            drawArrow(ctx, shadowX, trackY - 12, shadowX + phys.ax * 7, trackY - 12, '#9333ea', 2, 6.5);
+          }
+        }
+
+        // Y軸の影（専用レーンに描画）
+        if (showY) {
+          const trackX = yLaneW * 0.5 + 2;
+          const shadowY = py;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.38)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(trackX, cy - rPx);
+          ctx.lineTo(trackX, cy + rPx);
+          ctx.stroke();
+
+          // 投影点線（質点→影レーン）
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(5, 150, 105, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(trackX, shadowY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 影の点
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.arc(trackX, shadowY, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#047857';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Y影', trackX, top + 10);
+          ctx.restore();
+
+          if (state.showVel) {
+            drawArrow(ctx, trackX, shadowY, trackX, shadowY - phys.vy * 14, '#f59e0b', 2.2, 7);
+          }
+          if (state.showAcc) {
+            drawArrow(ctx, trackX + 12, shadowY, trackX + 12, shadowY - phys.ay * 7, '#9333ea', 2, 6.5);
+          }
+        }
+
+        // 質点の速度・加速度ベクトル
+        if (state.showVel) {
+          drawArrow(ctx, px, py, px + phys.vx * 14, py - phys.vy * 14, '#f59e0b', 2.4, 8);
+        }
+        if (state.showAcc) {
+          drawArrow(ctx, px, py, px + phys.ax * 7, py - phys.ay * 7, '#9333ea', 2.2, 7.5);
+        }
+
+        // 円周上の質点
+        ctx.save();
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath();
+        ctx.arc(px, py, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 個別時間変化グラフの描画
+      function drawSingleGraph(canvas, ctx, options) {
+        const { w, h } = resizeCanvas(canvas, ctx);
+        ctx.clearRect(0, 0, w, h);
+
+        if (!options.enabled) {
+          ctx.save();
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '500 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('グラフ表示は OFF です', w / 2, h / 2);
+          ctx.restore();
+          return;
+        }
+
+        const padLeft = 40;
+        const padRight = 12;
+        const padTop = 10;
+        const padBottom = 18;
+
+        const plotW = Math.max(40, w - padLeft - padRight);
+        const plotH = Math.max(30, h - padTop - padBottom);
+        const zeroY = padTop + plotH * 0.5;
+
+        const maxVal = Math.max(0.5, options.maxAmplitude);
+        const tEnd = state.time;
+        const tStart = tEnd - state.maxHistorySec;
+
+        // ゼロ線と上下目盛り線
+        ctx.save();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, padTop);
+        ctx.lineTo(padLeft + plotW, padTop);
+        ctx.moveTo(padLeft, padTop + plotH);
+        ctx.lineTo(padLeft + plotW, padTop + plotH);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, zeroY);
+        ctx.lineTo(padLeft + plotW, zeroY);
+        ctx.stroke();
+
+        // 目盛りラベル
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`+${maxVal.toFixed(1)}`, padLeft - 5, padTop + 3);
+        ctx.fillText('0', padLeft - 5, zeroY);
+        ctx.fillText(`-${maxVal.toFixed(1)}`, padLeft - 5, padTop + plotH - 3);
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`-${state.maxHistorySec.toFixed(0)}s`, padLeft, h - 2);
+        ctx.textAlign = 'right';
+        ctx.fillText('現在', padLeft + plotW, h - 2);
+        ctx.restore();
+
+        // 曲線描画ヘルパー
+        function plotSeries(getter, color, dash) {
+          if (state.history.length < 2) return;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          if (dash) ctx.setLineDash(dash);
+
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < state.history.length; i++) {
+            const item = state.history[i];
+            const ratioT = (item.t - tStart) / state.maxHistorySec;
+            const gx = padLeft + ratioT * plotW;
+            const val = getter(item);
+            const clamped = Math.max(-maxVal * 1.15, Math.min(maxVal * 1.15, val));
+            const gy = zeroY - (clamped / maxVal) * (plotH * 0.45);
+
+            if (!started) {
+              ctx.moveTo(gx, gy);
+              started = true;
+            } else {
+              ctx.lineTo(gx, gy);
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const showX = state.axisMode === 'both' || state.axisMode === 'x';
+        const showY = state.axisMode === 'both' || state.axisMode === 'y';
+
+        if (showX) {
+          plotSeries(options.getX, options.colorX, null);
+        }
+        if (showY) {
+          plotSeries(options.getY, options.colorY, state.axisMode === 'both' ? [4, 3] : null);
+        }
+
+        // 現在時刻マーカー
+        const curX = padLeft + plotW;
+        const latest = state.history[state.history.length - 1] || computePhysics(state.time);
+
+        if (showX) {
+          const vX = Math.max(-maxVal * 1.15, Math.min(maxVal * 1.15, options.getX(latest)));
+          const curYX = zeroY - (vX / maxVal) * (plotH * 0.45);
+          ctx.save();
+          ctx.fillStyle = options.colorX;
+          ctx.beginPath();
+          ctx.arc(curX, curYX, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (showY) {
+          const vY = Math.max(-maxVal * 1.15, Math.min(maxVal * 1.15, options.getY(latest)));
+          const curYY = zeroY - (vY / maxVal) * (plotH * 0.45);
+          ctx.save();
+          ctx.fillStyle = options.colorY;
+          ctx.beginPath();
+          ctx.arc(curX, curYY, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 全描画の実行
+      function renderAll() {
+        const phys = computePhysics(state.time);
+        drawSimulation(phys);
+
+        const A = state.amplitude;
+        const w = state.omega;
+        const maxV = Math.max(1.0, A * w * 1.1);
+        const maxA = Math.max(2.0, A * w * w * 1.1);
+
+        drawSingleGraph(canvasDisp, ctxDisp, {
+          enabled: state.showDispGraph,
+          maxAmplitude: Math.max(1.0, A * 1.1),
+          getX: (p) => p.x,
+          getY: (p) => p.y,
+          colorX: '#e11d48',
+          colorY: '#059669'
+        });
+
+        drawSingleGraph(canvasVel, ctxVel, {
+          enabled: state.showVelGraph,
+          maxAmplitude: maxV,
+          getX: (p) => p.vx,
+          getY: (p) => p.vy,
+          colorX: '#d97706',
+          colorY: '#0284c7'
+        });
+
+        drawSingleGraph(canvasAcc, ctxAcc, {
+          enabled: state.showAccGraph,
+          maxAmplitude: maxA,
+          getX: (p) => p.ax,
+          getY: (p) => p.ay,
+          colorX: '#7c3aed',
+          colorY: '#db2777'
+        });
+      }
+
+      // イベントリスナー登録
+      btnPlayPause.addEventListener('click', () => {
+        state.running = !state.running;
+        updateLabels();
+      });
+
+      btnStep.addEventListener('click', () => {
+        state.running = false;
+        advanceTime(0.05);
+        updateLabels();
+        renderAll();
+      });
+
+      btnReset.addEventListener('click', () => {
+        resetSimulation();
+      });
+
+      axisButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.axisMode = btn.dataset.axis;
+          updateLabels();
+          renderAll();
+        });
+      });
+
+      sliderAmp.addEventListener('input', () => {
+        state.amplitude = parseFloat(sliderAmp.value);
+        updateLabels();
+        renderAll();
+      });
+
+      sliderOmega.addEventListener('input', () => {
+        state.omega = parseFloat(sliderOmega.value);
+        updateLabels();
+        renderAll();
+      });
+
+      sliderSpeed.addEventListener('input', () => {
+        state.timeScale = parseFloat(sliderSpeed.value);
+        updateLabels();
+      });
+
+      btnVecVel.addEventListener('click', () => {
+        state.showVel = !state.showVel;
+        updateLabels();
+        renderAll();
+      });
+
+      btnVecAcc.addEventListener('click', () => {
+        state.showAcc = !state.showAcc;
+        updateLabels();
+        renderAll();
+      });
+
+      toggleDisp.addEventListener('click', () => {
+        state.showDispGraph = !state.showDispGraph;
+        updateLabels();
+        renderAll();
+      });
+
+      toggleVel.addEventListener('click', () => {
+        state.showVelGraph = !state.showVelGraph;
+        updateLabels();
+        renderAll();
+      });
+
+      toggleAcc.addEventListener('click', () => {
+        state.showAccGraph = !state.showAccGraph;
+        updateLabels();
+        renderAll();
+      });
+
+      // リサイズ監視
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          renderAll();
+        });
+        ro.observe(document.querySelector('main'));
+      } else {
+        window.addEventListener('resize', renderAll);
+      }
+
+      // アニメーションループ
+      let lastFrameTime = performance.now();
+      function loop(now) {
+        const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        if (state.running) {
+          advanceTime(rawDt * state.timeScale);
+          updateLabels();
+        }
+        renderAll();
+        requestAnimationFrame(loop);
+      }
+
+      // 初期状態セットとループ開始
+      resetSimulation();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
